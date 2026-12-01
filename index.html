@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>Conflict &amp; Critical Infrastructure in Ukraine | Joseph Patarini</title>
+
+  <!-- Fonts: Inter for the interface, JetBrains Mono for numbers and labels -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+        crossorigin="anonymous"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+
+  <!-- ArcGIS Maps SDK 5.1 (same version as the course) -->
+  <script type="module" src="https://js.arcgis.com/5.1/"></script>
+
+  <style>
+    /* ----------------------------------
+       Colors and fonts (same palette as the portfolio homepage)
+       ---------------------------------- */
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --border: #1f2a37;
+      --text: #e6edf3;
+      --muted: #8b98a5;
+      --accent: #4fd1c5;       /* teal: selections and buttons */
+      --event: #ff5a4e;        /* red-orange: conflict events */
+      --radius: 10px;
+      --font-ui: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+
+      /* Make the ArcGIS components (popup, legend, table) use our font */
+      --calcite-font-family: var(--font-ui);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: var(--font-ui);
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    /* ----------------------------------
+       Page layout: header on top, sidebar + map below
+       ---------------------------------- */
+    #appContainer {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    #appHeader {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    #appHeader h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    #appHeader .subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover { border-color: var(--accent); }
+
+    #mainArea {
+      flex: 1;
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+
+    /* ----------------------------------
+       Sidebar (intro, instructions, map key)
+       ---------------------------------- */
+    #sidebar {
+      flex: 0 0 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .card p, .card li {
+      margin: 0 0 8px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .card ol { margin: 0; padding-left: 18px; }
+
+    .card strong { color: var(--text); font-weight: 600; }
+
+    /* ----------------------------------
+       Map
+       ---------------------------------- */
+    #mapPanel {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    arcgis-map {
+      display: block;
+      height: 100%;
+      width: 100%;
+    }
+
+    /* ----------------------------------
+       About & Methods dialog
+       ---------------------------------- */
+    dialog {
+      max-width: 620px;
+      width: 92%;
+      padding: 24px 28px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+
+    dialog h2 { margin: 0 0 12px; font-size: 18px; }
+    dialog h3 { margin: 18px 0 6px; font-size: 13px; color: var(--accent); }
+    dialog p, dialog li { font-size: 13px; line-height: 1.6; color: var(--muted); }
+    dialog ul { padding-left: 18px; margin: 0; }
+    dialog a { color: var(--accent); }
+
+    /* ----------------------------------
+       Smaller screens: stack sidebar above the map
+       ---------------------------------- */
+    @media (max-width: 900px) {
+      #mainArea {
+        flex-direction: column;
+        overflow-y: auto;
+      }
+      #sidebar { flex: 0 0 auto; overflow: visible; }
+      #mapPanel { flex: 0 0 auto; height: 520px; }
+    }
+  </style>
+</head>
+
+<!-- calcite-mode-dark turns the ArcGIS popup, legend and table dark -->
+<body class="calcite-mode-dark">
+
+  <div id="appContainer">
+
+    <!-- Header: title and About button -->
+    <header id="appHeader">
+      <div>
+        <h1>Conflict &amp; Critical Infrastructure in Ukraine</h1>
+        <p class="subtitle">Fatal conflict events, Feb 2022 – Dec 2025 · UCDP GED 26.1</p>
+      </div>
+      <button class="btn" id="aboutBtn" type="button">About &amp; Methods</button>
+    </header>
+
+    <main id="mainArea">
+
+      <!-- Sidebar -->
+      <aside id="sidebar">
+
+        <section class="card">
+          <h2>Overview</h2>
+          <p>
+            Since Russia's full-scale invasion in February 2022, Ukraine's power
+            grid has been a frequent target. This map places
+            <strong>29,000+ fatal conflict events</strong> alongside the country's
+            <strong>pre-invasion power plants</strong> so you can explore where the
+            fighting has come closest to its energy infrastructure.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2>How to use</h2>
+          <ol>
+            <li><strong>Click any feature</strong> on the map to see its details.</li>
+            <li>Zoom in to break event clusters into individual events.</li>
+            <!-- More steps get added here as we build the selection tools -->
+          </ol>
+        </section>
+
+        <section class="card">
+          <h2>Map key</h2>
+          <arcgis-legend reference-element="map"></arcgis-legend>
+        </section>
+
+      </aside>
+
+      <!-- Map -->
+      <section id="mapPanel">
+        <arcgis-map
+          id="map"
+          basemap="dark-gray-vector"
+          center="31.2,48.6"
+          zoom="6">
+        </arcgis-map>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- About & Methods dialog (opens from the header button) -->
+  <dialog id="aboutDialog">
+    <h2>About &amp; Methods</h2>
+
+    <h3>Data sources</h3>
+    <ul>
+      <li><strong>Conflict events:</strong> UCDP Georeferenced Event Dataset (GED) v26.1, Uppsala Conflict Data Program.</li>
+      <li><strong>Power plants:</strong> WRI Global Power Plant Database v1.3 (2021, pre-invasion baseline).</li>
+      <li><strong>Oblast boundaries:</strong> geoBoundaries ADM1, Ukraine.</li>
+    </ul>
+
+    <h3>Processing</h3>
+    <ul>
+      <li>Events filtered to Ukraine, 24 Feb 2022 onward.</li>
+      <li>Events with imprecise locations (UCDP precision 4+, i.e. oblast- or country-level) were removed so distance analysis is meaningful.</li>
+      <li>Events were spatially joined to oblasts. One border event in Kupiansk raion fell just outside the boundary polygon and was manually assigned to Kharkiv Oblast.</li>
+    </ul>
+
+    <h3>Limitations</h3>
+    <ul>
+      <li>UCDP records only events with at least one death, so non-fatal strikes on infrastructure are not shown.</li>
+      <li>The power plant inventory predates the invasion; some plants have since been damaged, destroyed or occupied.</li>
+      <li>Boundaries are shown for reference and do not reflect lines of control.</li>
+    </ul>
+
+    <p style="margin-top:20px;">
+      Built by <a href="https://jpatarini.github.io" target="_blank">Joseph Patarini</a>
+      with the ArcGIS Maps SDK for JavaScript 5.1.
+    </p>
+
+    <button class="btn" id="closeAbout" type="button">Close</button>
+  </dialog>
+
+
+  <script type="module">
+
+    // ----------------------------------
+    // Settings: data files in this repo's data folder
+    // ----------------------------------
+
+    const eventsUrl = "data/conflict_events.geojson";
+    const plantsUrl = "data/power_plants.geojson";
+    const oblastsUrl = "data/oblasts.geojson";
+
+
+    // ----------------------------------
+    // Import modules
+    // ----------------------------------
+
+    const GeoJSONLayer = await $arcgis.import(
+      "@arcgis/core/layers/GeoJSONLayer.js"
+    );
+
+
+    // ----------------------------------
+    // Wait for the map to load
+    // ----------------------------------
+
+    const mapElement = document.getElementById("map");
+    await mapElement.viewOnReady();
+
+    const view = mapElement.view;
+    const map = mapElement.map;
+
+    // Dock the popup beside the map so it doesn't cover the features
+    view.popup.dockEnabled = true;
+    view.popup.dockOptions = {
+      buttonEnabled: false,
+      breakpoint: false,
+      position: "top-right"
+    };
+
+
+    // ----------------------------------
+    // Layer 1: Oblast boundaries (bottom layer)
+    // ----------------------------------
+
+    const oblastsLayer = new GeoJSONLayer({
+      url: oblastsUrl,
+      title: "Oblasts",
+
+      // No fill, just thin gray outlines
+      renderer: {
+        type: "simple",
+        symbol: {
+          type: "simple-fill",
+          color: [0, 0, 0, 0],
+          outline: { color: [139, 152, 165, 0.6], width: 0.8 }
+        }
+      },
+
+      popupTemplate: {
+        title: "{shapeName}",
+        content: "Administrative region (oblast) of Ukraine."
+      }
+    });
+
+
+    // ----------------------------------
+    // Layer 2: Conflict events (clustered when zoomed out)
+    // ----------------------------------
+
+    const eventsLayer = new GeoJSONLayer({
+      url: eventsUrl,
+      title: "Fatal conflict events",
+
+      // Small red-orange dots for individual events
+      renderer: {
+        type: "simple",
+        symbol: {
+          type: "simple-marker",
+          size: 5,
+          color: [255, 90, 78, 0.85],
+          outline: { width: 0.3, color: [255, 255, 255, 0.4] }
+        }
+      },
+
+      // Clustering: groups nearby events into bubbles showing a count.
+      // Clusters turn off when zoomed in past 1:150,000.
+      featureReduction: {
+        type: "cluster",
+        clusterRadius: "60px",
+        clusterMinSize: "18px",
+        clusterMaxSize: "46px",
+        maxScale: 150000,
+        popupTemplate: {
+          title: "Event cluster",
+          content: "<b>{cluster_count}</b> fatal events in this area. Zoom in to see them individually."
+        },
+        labelingInfo: [
+          {
+            deconflictionStrategy: "none",
+            labelPlacement: "center-center",
+            labelExpressionInfo: {
+              expression: "Text($feature.cluster_count, '#,###')"
+            },
+            symbol: {
+              type: "text",
+              color: "white",
+              font: { family: "Noto Sans", size: "10px", weight: "bold" }
+            }
+          }
+        ]
+      },
+
+      popupTemplate: {
+        title: "{violence_type} event: {where_coordinates}",
+        content: [
+          {
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "date_start", label: "Date" },
+              { fieldName: "oblast", label: "Oblast" },
+              { fieldName: "side_a", label: "Side A" },
+              { fieldName: "side_b", label: "Side B" },
+              { fieldName: "deaths_best", label: "Deaths (best estimate)" },
+              { fieldName: "deaths_civilians", label: "Civilian deaths" }
+            ]
+          }
+        ]
+      }
+    });
+
+
+    // ----------------------------------
+    // Layer 3: Power plants (top layer)
+    // Color = fuel type, size = capacity in megawatts
+    // ----------------------------------
+
+    // Helper so each fuel type only needs one line below
+    function plantSymbol(color) {
+      return {
+        type: "simple-marker",
+        style: "diamond",
+        color: color,
+        outline: { width: 0.8, color: [11, 15, 20, 1] }
+      };
+    }
+
+    const plantsLayer = new GeoJSONLayer({
+      url: plantsUrl,
+      title: "Power plants (2021)",
+
+      renderer: {
+        type: "unique-value",
+        field: "primary_fuel",
+        defaultSymbol: plantSymbol([139, 152, 165, 1]),
+        defaultLabel: "Other",
+        uniqueValueInfos: [
+          { value: "Nuclear", label: "Nuclear", symbol: plantSymbol([79, 209, 197, 1]) },
+          { value: "Coal",    label: "Coal",    symbol: plantSymbol([160, 160, 160, 1]) },
+          { value: "Gas",     label: "Gas",     symbol: plantSymbol([246, 173, 85, 1]) },
+          { value: "Hydro",   label: "Hydro",   symbol: plantSymbol([99, 179, 237, 1]) },
+          { value: "Solar",   label: "Solar",   symbol: plantSymbol([250, 230, 90, 1]) },
+          { value: "Wind",    label: "Wind",    symbol: plantSymbol([154, 230, 180, 1]) }
+        ],
+
+        // Bigger diamond = bigger plant
+        visualVariables: [
+          {
+            type: "size",
+            field: "capacity_mw",
+            minDataValue: 10,
+            maxDataValue: 6000,     // Zaporizhzhia NPP is ~6,000 MW
+            minSize: 7,
+            maxSize: 26
+          }
+        ]
+      },
+
+      popupTemplate: {
+        title: "{name}",
+        content: [
+          {
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "primary_fuel", label: "Fuel" },
+              {
+                fieldName: "capacity_mw",
+                label: "Capacity (MW)",
+                format: { digitSeparator: true, places: 0 }
+              },
+              { fieldName: "commissioning_year", label: "Commissioned", format: { places: 0 } },
+              { fieldName: "owner", label: "Owner" }
+            ]
+          }
+        ]
+      }
+    });
+
+
+    // ----------------------------------
+    // Add the layers (first added = drawn at the bottom)
+    // ----------------------------------
+
+    map.addMany([oblastsLayer, eventsLayer, plantsLayer]);
+
+
+    // ----------------------------------
+    // About & Methods dialog
+    // ----------------------------------
+
+    const aboutDialog = document.getElementById("aboutDialog");
+    document.getElementById("aboutBtn").addEventListener("click", () => aboutDialog.showModal());
+    document.getElementById("closeAbout").addEventListener("click", () => aboutDialog.close());
+
+  </script>
+
+</body>
+</html>
