@@ -756,7 +756,9 @@
     // First added = drawn at the bottom
     map.addMany([oblastsLayer, eventsLayer, plantsLayer, highlightLayer]);
     await Promise.all([oblastsLayer.load(), eventsLayer.load(), plantsLayer.load()]);
-
+    
+    // Start zoomed to fit all of Ukraine, whatever the screen size
+    view.goTo(oblastsLayer.fullExtent.clone().expand(1.05), { animate: false });
 
     // ==================================================================
     // SMALL HELPERS
