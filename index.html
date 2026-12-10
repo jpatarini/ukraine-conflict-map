@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>Fatal Conflict Proximity to Ukraine's Power Plants | Joseph Patarini</title>
+
+  <!-- Fonts: Inter for the interface, JetBrains Mono for numbers and labels -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+        crossorigin="anonymous"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+
+  <!-- ArcGIS Maps SDK 5.1 (same version as the course) -->
+  <script type="module" src="https://js.arcgis.com/5.1/"></script>
+
+  <style>
+    /* ----------------------------------
+       Colors and fonts (same palette as the portfolio homepage)
+       ---------------------------------- */
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --border: #1f2a37;
+      --text: #e6edf3;
+      --muted: #8b98a5;
+      --accent: #4fd1c5;       /* teal: selections and buttons */
+      --radius: 10px;
+      --font-ui: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+
+      /* Make the ArcGIS components (popup, legend, table) use our font */
+      --calcite-font-family: var(--font-ui);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: var(--font-ui);
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    /* ----------------------------------
+       Page layout: header on top, sidebar + map/table below
+       ---------------------------------- */
+    #appContainer {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    #appHeader {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    #appHeader h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    #appHeader .subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    #mainArea {
+      flex: 1;
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+
+    /* ----------------------------------
+       Sidebar
+       ---------------------------------- */
+    #sidebar {
+      flex: 0 0 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      min-height: 0;
+      padding-right: 2px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .card[hidden] { display: none; }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .card h3 {
+      margin: 14px 0 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .card h3:first-of-type { margin-top: 0; }
+
+    .card p, .card li {
+      margin: 0 0 8px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .card ol { margin: 0; padding-left: 18px; }
+
+    .card strong { color: var(--text); font-weight: 600; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0;
+    }
+
+    /* ----------------------------------
+       Form controls
+       ---------------------------------- */
+    .field { margin-bottom: 10px; }
+
+    .field label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .fieldRow { display: flex; gap: 8px; }
+    .fieldRow .field { flex: 1; min-width: 0; }
+
+    select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .rangeValue {
+      font-family: var(--font-mono);
+      color: var(--accent);
+    }
+
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover { border-color: var(--accent); }
+
+    .btn.active {
+      border-color: var(--accent);
+      background: rgba(79, 209, 197, 0.12);
+      color: var(--accent);
+    }
+
+    .btnRow { display: flex; gap: 8px; margin-top: 4px; }
+    .btnRow .btn { flex: 1; }
+
+    .matchNote {
+      margin: 10px 0 0;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--muted);
+    }
+
+    .stat { font-family: var(--font-mono); color: var(--accent); }
+
+    /* ----------------------------------
+       Results card
+       ---------------------------------- */
+    #resultsSummary {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      background: rgba(79, 209, 197, 0.06);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text);
+    }
+
+    #resultsSummary .muted { color: var(--muted); font-size: 12px; }
+
+    .segmented { display: flex; gap: 6px; margin-bottom: 8px; }
+    .segmented .btn { flex: 1; padding: 5px 8px; font-size: 12px; }
+
+    #eventsChart {
+      display: block;
+      width: 100%;
+      height: 260px;
+    }
+
+    /* ----------------------------------
+       Right column: map on top, table below
+       ---------------------------------- */
+    #mapColumn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    #mapPanel {
+      flex: 1;
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    arcgis-map {
+      display: block;
+      height: 100%;
+      width: 100%;
+    }
+
+    #tableCard {
+      flex: 0 0 34%;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #tableCard[hidden] { display: none; }
+
+    .cardHeader {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cardHeader h2 { margin: 0; }
+
+    .cardNote {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    #tableBody { flex: 1; min-height: 0; display: flex; }
+
+    arcgis-feature-table { display: block; width: 100%; height: 100%; }
+
+
+    /* ----------------------------------
+       Header buttons
+       ---------------------------------- */
+    .headerBtns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btnPrimary {
+      width: 100%;
+      margin-top: 6px;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #06201d;
+      font-weight: 600;
+    }
+
+    .btnPrimary:hover { filter: brightness(1.1); }
+
+    /* ----------------------------------
+       Instructions panel (floats over the top-left of the map)
+       ---------------------------------- */
+    #mapPanel { position: relative; }
+
+    #helpPanel {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 10;
+      width: 400px;
+      max-width: calc(100% - 24px);
+      max-height: calc(100% - 24px);
+      display: flex;
+      flex-direction: column;
+      background: rgba(18, 24, 33, 0.97);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #helpPanel[hidden] { display: none; }
+
+    .helpHeader {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .helpHeader h2 { margin: 0; font-size: 15px; }
+
+    .closeX {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .closeX:hover { color: var(--text); }
+
+    .helpBody {
+      overflow-y: auto;
+      padding: 14px 16px 16px;
+    }
+
+    .helpBody p, .helpBody li {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+
+    .helpBody strong { color: var(--text); }
+    .helpBody em { color: var(--accent); font-style: normal; }
+    .helpBody ul { margin: 0 0 6px; padding-left: 16px; }
+
+    .helpIntro { color: var(--text) !important; }
+
+    .helpStep {
+      display: flex;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .helpStep h3 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+
+    .stepNum {
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(79, 209, 197, 0.15);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .swatch.event { background: #ff5a4e; border-radius: 50%; }
+    .swatch.plant { background: #4fd1c5; transform: rotate(45deg); }
+
+    .helpTip {
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      background: rgba(79, 209, 197, 0.06);
+      margin-top: 4px !important;
+    }
+
+    /* ----------------------------------
+       About & Methods dialog
+       ---------------------------------- */
+    dialog {
+      max-width: 640px;
+      width: 92%;
+      padding: 24px 28px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+
+    dialog h2 { margin: 0 0 12px; font-size: 18px; }
+    dialog h3 { margin: 18px 0 6px; font-size: 13px; color: var(--accent); }
+    dialog p, dialog li { font-size: 13px; line-height: 1.6; color: var(--muted); }
+    dialog ul { padding-left: 18px; margin: 0; }
+    dialog a { color: var(--accent); }
+    dialog strong { color: var(--text); }
+
+    /* ----------------------------------
+       Smaller screens: stack sidebar above the map
+       ---------------------------------- */
+    @media (max-width: 900px) {
+      #appHeader { flex-direction: column; align-items: flex-start; }
+      #mainArea { flex-direction: column; overflow-y: auto; }
+      #sidebar { flex: 0 0 auto; overflow: visible; }
+      #mapColumn { flex: 0 0 auto; }
+      #mapPanel { flex: 0 0 auto; height: 520px; }
+      #tableCard { flex: 0 0 auto; height: 380px; }
+    }
+  </style>
+</head>
+
+<!-- calcite-mode-dark turns the ArcGIS popup, legend, table and chart dark -->
+<body class="calcite-mode-dark">
+
+  <div id="appContainer">
+
+    <!-- ============ HEADER ============ -->
+    <header id="appHeader">
+      <div>
+        <h1>Fatal Conflict Proximity to Ukraine's Power Plants</h1>
+        <p class="subtitle" id="subtitle">Fatal conflict events since 24 Feb 2022 · UCDP GED 26.1</p>
+      </div>
+      <div class="headerBtns">
+        <button class="btn" id="helpBtn" type="button">How to use</button>
+        <button class="btn" id="aboutBtn" type="button">About &amp; Methods</button>
+      </div>
+    </header>
+
+    <main id="mainArea">
+
+      <!-- ============ SIDEBAR ============ -->
+      <aside id="sidebar">
+
+        <!-- Introduction -->
+        <section class="card">
+          <h2>Overview</h2>
+          <p>
+            Since Russia's full-scale invasion in February 2022, Ukraine's power
+            grid has been a frequent target. This tool places
+            <strong>29,000+ fatal conflict events</strong> alongside the country's
+            <strong>pre-invasion power plants</strong> so you can explore where,
+            when, and how closely the fighting has reached its energy infrastructure.
+          </p>
+        </section>
+
+
+        <!-- Requirement 3: Feature selection by condition -->
+        <section class="card">
+          <h2>Filter &amp; highlight</h2>
+
+          <h3>Conflict events</h3>
+          <div class="field">
+            <label for="typeFilter">Violence type</label>
+            <select id="typeFilter"><option value="">All types</option></select>
+          </div>
+          <div class="fieldRow">
+            <div class="field">
+              <label for="yearFilter">Year</label>
+              <select id="yearFilter"><option value="">All years</option></select>
+            </div>
+            <div class="field">
+              <label for="deathsFilter">Deaths per event</label>
+              <select id="deathsFilter">
+                <option value="">Any</option>
+                <option value="5">5 or more</option>
+                <option value="10">10 or more</option>
+                <option value="25">25 or more</option>
+                <option value="50">50 or more</option>
+              </select>
+            </div>
+          </div>
+
+          <h3>Power plants</h3>
+          <div class="fieldRow">
+            <div class="field">
+              <label for="fuelFilter">Fuel</label>
+              <select id="fuelFilter"><option value="">All fuels</option></select>
+            </div>
+            <div class="field">
+              <label for="capacityFilter">Capacity</label>
+              <select id="capacityFilter">
+                <option value="">Any</option>
+                <option value="100">100 MW or more</option>
+                <option value="500">500 MW or more</option>
+                <option value="1000">1,000 MW or more</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btnRow">
+            <button class="btn" id="resetFiltersBtn" type="button">Reset filters</button>
+          </div>
+
+          <p class="matchNote" id="matchNote">Loading…</p>
+        </section>
+
+        <!-- Requirement 4: Spatial analysis -->
+        <section class="card">
+          <h2>Analyze an area</h2>
+
+          <h3>By Oblast</h3>
+          <div class="field">
+            <label for="oblastSelect">Oblast</label>
+            <select id="oblastSelect"><option value="">Loading…</option></select>
+          </div>
+          <div class="btnRow">
+            <button class="btn" id="pickOblastBtn" type="button">Pick oblast on map</button>
+          </div>
+
+          <hr class="divider" />
+
+          <h3>Near a Power Plant</h3>
+          <div class="field">
+            <label for="plantSelect">Power plant</label>
+            <select id="plantSelect"><option value="">Loading…</option></select>
+          </div>
+          <div class="field">
+            <label for="radiusSlider">
+              Radius: <span class="rangeValue" id="radiusValue">20 km</span>
+            </label>
+            <input type="range" id="radiusSlider" min="5" max="100" step="5" value="20" />
+          </div>
+          <div class="btnRow">
+            <button class="btn" id="pickPlantBtn" type="button">Pick plant on map</button>
+          </div>
+
+          <hr class="divider" />
+
+          <div class="btnRow">
+            <button class="btn" id="clearBtn" type="button">Clear selection</button>
+          </div>
+        </section>
+
+        <!-- Results: summary + chart (hidden until an area is selected) -->
+        <section class="card" id="resultsCard" hidden>
+          <h2>Results</h2>
+          <div id="resultsSummary"></div>
+
+          <div class="segmented">
+            <button class="btn active" id="chartMonthBtn" type="button">Events per month</button>
+            <button class="btn" id="chartTypeBtn" type="button">Events by type</button>
+          </div>
+          <arcgis-chart id="eventsChart"></arcgis-chart>
+        </section>
+
+        <!-- Legend -->
+        <section class="card">
+          <h2>Map key</h2>
+          <arcgis-legend reference-element="map"></arcgis-legend>
+        </section>
+
+      </aside>
+
+      <!-- ============ MAP AND TABLE ============ -->
+      <div id="mapColumn">
+
+        <section id="mapPanel">
+
+          <!-- Instructions panel: open when the page loads, can be closed
+               and reopened with the "How to use" button in the header -->
+          <div id="helpPanel" role="dialog" aria-labelledby="helpTitle">
+            <div class="helpHeader">
+              <h2 id="helpTitle">How to use this map</h2>
+              <button class="closeX" id="helpCloseX" type="button" aria-label="Close instructions">&times;</button>
+            </div>
+
+            <div class="helpBody">
+              <p class="helpIntro">
+                This map shows where fatal fighting has occurred in Ukraine since
+                February 2022 and how close it has come to the country's power plants.
+                Follow the steps below.
+              </p>
+
+              <div class="helpStep">
+                <span class="stepNum">1</span>
+                <div>
+                  <h3>Read the map</h3>
+                  <ul>
+                    <li><span class="swatch event"></span><strong>Red dots</strong> are conflict events where at least one person died. When zoomed out, nearby events are grouped into <strong>circles with a number</strong> showing how many events are inside.</li>
+                    <li><span class="swatch plant"></span><strong>Diamonds</strong> are power plants. The color shows the fuel (see the <strong>Map key</strong> in the sidebar) and a larger diamond means a higher generating capacity in megawatts (MW).</li>
+                    <li><strong>Thin gray lines</strong> are oblast (region) borders.</li>
+                    <li>Scroll or pinch to zoom; click and drag to move around. <strong>Click any dot, diamond, or region</strong> to see its details.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="helpStep">
+                <span class="stepNum">2</span>
+                <div>
+                  <h3>Highlight what interests you</h3>
+                  <p>In the sidebar's <strong>Filter &amp; highlight</strong> section, pick one or more conditions, for example <em>Year: 2024</em> or <em>Fuel: Nuclear</em>. Matching features glow and everything else fades. The text underneath tells you how many match. <strong>Reset filters</strong> brings everything back.</p>
+                </div>
+              </div>
+
+              <div class="helpStep">
+                <span class="stepNum">3</span>
+                <div>
+                  <h3>Analyze an area</h3>
+                  <p>Under <strong>Analyze an area</strong>, choose one of two options:</p>
+                  <ul>
+                    <li><strong>By Oblast:</strong> pick a region from the list, or click <em>Pick oblast on map</em> and then click inside a region.</li>
+                    <li><strong>Near a Power Plant:</strong> pick a plant from the list, or click <em>Pick plant on map</em> and then click a diamond. Drag the <strong>Radius</strong> slider (5–100 km) and let go to update the circle.</li>
+                  </ul>
+                  <p>The map zooms to the area, outlines it in teal, and turns every event inside it teal.</p>
+                </div>
+              </div>
+
+              <div class="helpStep">
+                <span class="stepNum">4</span>
+                <div>
+                  <h3>Read the results</h3>
+                  <ul>
+                    <li>The <strong>Results</strong> box in the sidebar sums up the events, deaths and civilian deaths in the area, the power plants inside it and, for power plants, how close the nearest event came.</li>
+                    <li>The <strong>chart</strong> shows events per month. Switch to <em>Events by type</em> to see what kind of violence it was.</li>
+                    <li>The <strong>table</strong> below the map lists every selected event, oldest first. Click <strong>Zoom</strong> on any row to fly to that event.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="helpStep">
+                <span class="stepNum">5</span>
+                <div>
+                  <h3>Combine and start over</h3>
+                  <p>Filters and area analysis work together. Try <em>One-sided (vs. civilians)</em> + the <em>Zaporizhzhia</em> nuclear plant + <em>30 km</em> to see attacks on civilians near Europe's largest nuclear plant. Click <strong>Clear selection</strong> to remove the area and <strong>Reset filters</strong> to remove the conditions.</p>
+                </div>
+              </div>
+
+              <p class="helpTip">Tip: reopen this guide anytime with the <strong>How to use</strong> button at the top of the page.</p>
+
+            </div>
+          </div>
+          <arcgis-map
+            id="map"
+            basemap="dark-gray-vector"
+            center="31.2,48.6"
+            zoom="6">
+          </arcgis-map>
+        </section>
+
+        <section class="card" id="tableCard" hidden>
+          <div class="cardHeader">
+            <h2>Selected events</h2>
+            <span class="cardNote" id="tableNote"></span>
+          </div>
+          <div id="tableBody">
+            <arcgis-feature-table id="featureTable" reference-element="map"></arcgis-feature-table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ============ ABOUT & METHODS DIALOG ============ -->
+  <dialog id="aboutDialog">
+    <h2>About &amp; Methods</h2>
+
+    <h3>Data sources</h3>
+    <ul>
+      <li><strong>Conflict events:</strong> UCDP Georeferenced Event Dataset (GED) v26.1, Uppsala Conflict Data Program.</li>
+      <li><strong>Power plants:</strong> WRI Global Power Plant Database v1.3 (2021, pre-invasion baseline).</li>
+      <li><strong>Oblast boundaries:</strong> geoBoundaries ADM1, Ukraine.</li>
+    </ul>
+
+    <h3>Processing</h3>
+    <ul>
+      <li>Events filtered to Ukraine, 24 Feb 2022 onward.</li>
+      <li>Events with imprecise locations (UCDP precision 4+, i.e. oblast- or country-level) were removed so distance analysis is meaningful.</li>
+      <li>Events were spatially joined to oblasts. One border event in Kupiansk raion fell just outside the boundary polygon and was manually assigned to Kharkiv Oblast.</li>
+    </ul>
+
+    <h3>Analysis methods</h3>
+    <ul>
+      <li><strong>Filter &amp; highlight:</strong> SQL-style attribute conditions drive a feature effect that highlights matches and fades the rest.</li>
+      <li><strong>By oblast:</strong> events are selected with an <em>intersects</em> spatial query against the oblast polygon.</li>
+      <li><strong>Near a power plant:</strong> a geodesic (true-distance) buffer is drawn around the plant, and events inside it are selected with an <em>intersects</em> query. The closest event distance uses the haversine formula.</li>
+    </ul>
+
+    <h3>Limitations</h3>
+    <ul>
+      <li>UCDP records only events with at least one death, so non-fatal strikes on infrastructure are not shown.</li>
+      <li>The power plant inventory predates the invasion; some plants have since been damaged, destroyed or occupied.</li>
+      <li>Event locations are approximate. Some events are placed within about 25 km of where they happened, and others at the center of their raion (district), which can be farther. Oblast results are reliable; power plant results, especially for small radii, should be read as approximate.</li>
+      <li><strong>Boundaries are for reference only.</strong> The oblast boundaries show Ukraine's official administrative regions, including Crimea and other occupied areas. They do not show the front line or which side controls each area.</li>
+    </ul>
+
+    <p style="margin-top:20px;">
+      Built by <a href="https://jpatarini.github.io" target="_blank">Joseph Patarini</a>
+      with the ArcGIS Maps SDK for JavaScript 5.1.
+    </p>
+
+    <button class="btn" id="closeAbout" type="button">Close</button>
+  </dialog>
+
+
+  <script type="module">
+
+    // ==================================================================
+    // SETTINGS
+    // ==================================================================
+
+    // Data files in this repo's data folder
+    const eventsUrl = "data/conflict_events.geojson";
+    const plantsUrl = "data/power_plants.geojson";
+    const oblastsUrl = "data/oblasts.geojson";
+
+    // Highlight look used by the filters: matches glow, the rest fade
+    const matchEffect = "bloom(1.5, 0.5px, 0)";
+    const fadeEffect = "grayscale(100%) opacity(15%)";
+
+
+    // ==================================================================
+    // IMPORT MODULES
+    // ==================================================================
+
+    const GeoJSONLayer = await $arcgis.import("@arcgis/core/layers/GeoJSONLayer.js");
+    const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
+    const GraphicsLayer = await $arcgis.import("@arcgis/core/layers/GraphicsLayer.js");
+    const Graphic = await $arcgis.import("@arcgis/core/Graphic.js");
+    const Circle = await $arcgis.import("@arcgis/core/geometry/Circle.js");
+    const { createModel } = await $arcgis.import(
+      "@arcgis/charts-components/model/shared/setup-utils.js"
+    );
+
+
+    // ==================================================================
+    // WAIT FOR THE MAP, TABLE AND CHART TO LOAD
+    // ==================================================================
+
+    const mapElement = document.getElementById("map");
+    const tableElement = document.getElementById("featureTable");
+    const chartElement = document.getElementById("eventsChart");
+
+    await Promise.all([
+      mapElement.viewOnReady(),
+      tableElement.componentOnReady(),
+      chartElement.componentOnReady()
+    ]);
+
+    const view = mapElement.view;
+    const map = mapElement.map;
+
+    // Dock the popup beside the map so it doesn't cover the features
+    view.popup.dockEnabled = true;
+    view.popup.dockOptions = {
+      buttonEnabled: false,
+      breakpoint: false,
+      position: "top-right"
+    };
+
+
+    // ==================================================================
+    // LAYER 1: OBLAST BOUNDARIES (bottom)
+    // ==================================================================
+
+    const oblastsLayer = new GeoJSONLayer({
+      url: oblastsUrl,
+      title: "Oblasts",
+      outFields: ["*"],
+      renderer: {
+        type: "simple",
+        symbol: {
+          type: "simple-fill",
+          color: [0, 0, 0, 0],
+          outline: { color: [139, 152, 165, 0.6], width: 0.8 }
+        }
+      },
+      popupTemplate: {
+        title: "{shapeName}",
+        content: "Administrative region (oblast) of Ukraine. Use <b>Analyze an area</b> to select the events inside it."
+      }
+    });
+
+
+    // ==================================================================
+    // LAYER 2: CONFLICT EVENTS
+    // ==================================================================
+
+    // Clustering settings. Clusters are shown only in the default view;
+    // they switch off while a filter or selection is active so that
+    // individual events can be highlighted.
+    const clusterConfig = {
+      type: "cluster",
+      clusterRadius: "60px",
+      clusterMinSize: "18px",
+      clusterMaxSize: "46px",
+      maxScale: 150000,
+      popupTemplate: {
+        title: "Event cluster",
+        content: "<b>{cluster_count}</b> fatal events in this area. Zoom in to see them individually."
+      },
+      labelingInfo: [
+        {
+          deconflictionStrategy: "none",
+          labelPlacement: "center-center",
+          labelExpressionInfo: { expression: "Text($feature.cluster_count, '#,###')" },
+          symbol: {
+            type: "text",
+            color: "white",
+            font: { family: "Noto Sans", size: "10px", weight: "bold" }
+          }
+        }
+      ]
+    };
+
+    const eventsLayer = new GeoJSONLayer({
+      url: eventsUrl,
+      title: "Fatal conflict events",
+      outFields: ["*"],
+      featureReduction: clusterConfig,
+      renderer: {
+        type: "simple",
+        symbol: {
+          type: "simple-marker",
+          size: 5,
+          color: [255, 90, 78, 0.85],
+          outline: { width: 0.3, color: [255, 255, 255, 0.4] }
+        }
+      },
+      popupTemplate: {
+        title: "{violence_type} event: {where_coordinates}",
+        content: [
+          {
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "date_start", label: "Date" },
+              { fieldName: "oblast", label: "Oblast" },
+              { fieldName: "side_a", label: "Side A" },
+              { fieldName: "side_b", label: "Side B" },
+              { fieldName: "deaths_best", label: "Deaths (best estimate)" },
+              { fieldName: "deaths_civilians", label: "Civilian deaths" }
+            ]
+          }
+        ]
+      }
+    });
+
+
+    // ==================================================================
+    // LAYER 3: POWER PLANTS (top). Color = fuel, size = capacity (MW)
+    // ==================================================================
+
+    function plantSymbol(color) {
+      return {
+        type: "simple-marker",
+        style: "diamond",
+        color: color,
+        outline: { width: 0.8, color: [11, 15, 20, 1] }
+      };
+    }
+
+    const plantsLayer = new GeoJSONLayer({
+      url: plantsUrl,
+      title: "Power plants (2021)",
+      outFields: ["*"],
+      renderer: {
+        type: "unique-value",
+        field: "primary_fuel",
+        defaultSymbol: plantSymbol([139, 152, 165, 1]),
+        defaultLabel: "Other",
+        uniqueValueInfos: [
+          { value: "Nuclear", label: "Nuclear", symbol: plantSymbol([79, 209, 197, 1]) },
+          { value: "Coal",    label: "Coal",    symbol: plantSymbol([160, 160, 160, 1]) },
+          { value: "Gas",     label: "Gas",     symbol: plantSymbol([246, 173, 85, 1]) },
+          { value: "Hydro",   label: "Hydro",   symbol: plantSymbol([99, 179, 237, 1]) },
+          { value: "Solar",   label: "Solar",   symbol: plantSymbol([250, 230, 90, 1]) },
+          { value: "Wind",    label: "Wind",    symbol: plantSymbol([154, 230, 180, 1]) }
+        ],
+        visualVariables: [
+          {
+            type: "size",
+            field: "capacity_mw",
+            minDataValue: 10,
+            maxDataValue: 6000,     // Zaporizhzhia NPP is ~6,000 MW
+            minSize: 7,
+            maxSize: 26,
+            legendOptions: { title: "Capacity (MW)" }
+          }
+        ]
+      },
+      popupTemplate: {
+        title: "{name}",
+        content: [
+          {
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "primary_fuel", label: "Fuel" },
+              { fieldName: "capacity_mw", label: "Capacity (MW)", format: { digitSeparator: true, places: 0 } },
+              { fieldName: "commissioning_year", label: "Commissioned", format: { places: 0 } },
+              { fieldName: "owner", label: "Owner" }
+            ]
+          }
+        ]
+      }
+    });
+
+
+    // Graphics layer for the selected area outline / buffer ring (drawn on top)
+    const highlightLayer = new GraphicsLayer({ title: "Selected area", listMode: "hide" });
+
+    // First added = drawn at the bottom
+    map.addMany([oblastsLayer, eventsLayer, plantsLayer, highlightLayer]);
+    await Promise.all([oblastsLayer.load(), eventsLayer.load(), plantsLayer.load()]);
+
+    // Start zoomed to fit all of Ukraine, whatever the screen size
+    view.goTo(oblastsLayer.fullExtent.clone().expand(1.05), { animate: false });
+
+
+    // ==================================================================
+    // SMALL HELPERS
+    // ==================================================================
+
+    // Format a number as 1,234
+    function fmt(number) {
+      return Number(number || 0).toLocaleString("en-US");
+    }
+
+    // Put text inside single quotes for a SQL where clause
+    function sqlText(value) {
+      return "'" + String(value).replace(/'/g, "''") + "'";
+    }
+
+    // Dates may come through as text ("2022-02-24") or as a timestamp
+    function fmtDate(value) {
+      if (value == null) return "";
+      if (typeof value === "number") return new Date(value).toISOString().slice(0, 10);
+      return String(value).slice(0, 10);
+    }
+
+    // Straight-line distance on the earth's surface (haversine), in km
+    function distanceKm(lon1, lat1, lon2, lat2) {
+      const toRad = (degrees) => degrees * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // Fill a <select> with options. Each item is { value, label }.
+    function fillSelect(selectElement, firstLabel, items) {
+      selectElement.innerHTML = "";
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = firstLabel;
+      selectElement.appendChild(first);
+      for (const item of items) {
+        const option = document.createElement("option");
+        option.value = item.value;
+        option.textContent = item.label;
+        selectElement.appendChild(option);
+      }
+    }
+
+
+    // ==================================================================
+    // FILL THE DROPDOWNS FROM THE DATA ITSELF
+    // (so the choices always match the values in the files exactly)
+    // ==================================================================
+
+    const typeFilter = document.getElementById("typeFilter");
+    const yearFilter = document.getElementById("yearFilter");
+    const deathsFilter = document.getElementById("deathsFilter");
+    const fuelFilter = document.getElementById("fuelFilter");
+    const capacityFilter = document.getElementById("capacityFilter");
+    const oblastSelect = document.getElementById("oblastSelect");
+    const plantSelect = document.getElementById("plantSelect");
+
+    // --- Events: violence types, years and the date range ---
+    const eventInfoQuery = eventsLayer.createQuery();
+    eventInfoQuery.outFields = ["violence_type", "year", "date_start"];
+    eventInfoQuery.returnGeometry = false;
+    const eventInfo = await eventsLayer.queryFeatures(eventInfoQuery);
+
+    const totalEvents = eventInfo.features.length;
+    const violenceTypes = new Set();
+    const years = new Set();
+    let firstDate = null;
+    let lastDate = null;
+
+    for (const feature of eventInfo.features) {
+      const a = feature.attributes;
+      if (a.violence_type) violenceTypes.add(a.violence_type);
+      if (a.year) years.add(a.year);
+      const d = fmtDate(a.date_start);
+      if (d && (!firstDate || d < firstDate)) firstDate = d;
+      if (d && (!lastDate || d > lastDate)) lastDate = d;
+    }
+
+    fillSelect(typeFilter, "All types",
+      [...violenceTypes].sort().map((t) => ({ value: t, label: t })));
+    fillSelect(yearFilter, "All years",
+      [...years].sort().map((y) => ({ value: y, label: y })));
+
+    document.getElementById("subtitle").textContent =
+      fmt(totalEvents) + " fatal conflict events · " + firstDate + " to " + lastDate +
+      " · UCDP GED 26.1";
+
+    // --- Plants: fuels and the plant list ---
+    const plantInfoQuery = plantsLayer.createQuery();
+    plantInfoQuery.outFields = ["gppd_idnr", "name", "primary_fuel", "capacity_mw"];
+    plantInfoQuery.returnGeometry = false;
+    plantInfoQuery.orderByFields = ["name ASC"];
+    const plantInfo = await plantsLayer.queryFeatures(plantInfoQuery);
+
+    const totalPlants = plantInfo.features.length;
+    const fuels = new Set(plantInfo.features.map((f) => f.attributes.primary_fuel).filter(Boolean));
+
+    fillSelect(fuelFilter, "All fuels",
+      [...fuels].sort().map((f) => ({ value: f, label: f })));
+
+    fillSelect(plantSelect, "Choose a power plant…",
+      plantInfo.features.map((f) => ({
+        value: f.attributes.gppd_idnr,
+        label: f.attributes.name + " (" + f.attributes.primary_fuel + ", " +
+               fmt(f.attributes.capacity_mw) + " MW)"
+      })));
+
+    // --- Oblasts ---
+    const oblastInfoQuery = oblastsLayer.createQuery();
+    oblastInfoQuery.outFields = ["shapeName"];
+    oblastInfoQuery.returnGeometry = false;
+    oblastInfoQuery.orderByFields = ["shapeName ASC"];
+    const oblastInfo = await oblastsLayer.queryFeatures(oblastInfoQuery);
+
+    fillSelect(oblastSelect, "Choose an oblast…",
+      oblastInfo.features.map((f) => ({ value: f.attributes.shapeName, label: f.attributes.shapeName })));
+
+
+    // ==================================================================
+    // REQUIREMENT 3: FILTER & HIGHLIGHT (choose a condition)
+    // ==================================================================
+
+    // Turn the dropdown choices into SQL where clauses
+    function buildEventWhere() {
+      const parts = [];
+      if (typeFilter.value) parts.push("violence_type = " + sqlText(typeFilter.value));
+      if (yearFilter.value) parts.push("year = " + Number(yearFilter.value));
+      if (deathsFilter.value) parts.push("deaths_best >= " + Number(deathsFilter.value));
+      return parts.length ? parts.join(" AND ") : "1=1";
+    }
+
+    function buildPlantWhere() {
+      const parts = [];
+      if (fuelFilter.value) parts.push("primary_fuel = " + sqlText(fuelFilter.value));
+      if (capacityFilter.value) parts.push("capacity_mw >= " + Number(capacityFilter.value));
+      return parts.length ? parts.join(" AND ") : "1=1";
+    }
+
+    function eventFilterActive() { return buildEventWhere() !== "1=1"; }
+    function plantFilterActive() { return buildPlantWhere() !== "1=1"; }
+
+    // Plain-English description of the active filters (for the results card)
+    function describeFilters() {
+      const parts = [];
+      if (typeFilter.value) parts.push(typeFilter.value);
+      if (yearFilter.value) parts.push(yearFilter.value);
+      if (deathsFilter.value) parts.push("≥ " + deathsFilter.value + " deaths");
+      if (fuelFilter.value) parts.push(fuelFilter.value + " plants");
+      if (capacityFilter.value) parts.push("plants ≥ " + fmt(capacityFilter.value) + " MW");
+      return parts.join(" · ");
+    }
+
+    const matchNote = document.getElementById("matchNote");
+
+    async function applyFilters() {
+      const eventWhere = buildEventWhere();
+      const plantWhere = buildPlantWhere();
+
+      // Highlight matching features: they glow, everything else fades
+      eventsLayer.featureEffect = eventFilterActive()
+        ? { filter: { where: eventWhere }, includedEffect: matchEffect, excludedEffect: fadeEffect }
+        : null;
+
+      plantsLayer.featureEffect = plantFilterActive()
+        ? { filter: { where: plantWhere }, includedEffect: matchEffect, excludedEffect: fadeEffect }
+        : null;
+
+      updateClustering();
+
+      // Count the matches
+      const eventCount = await eventsLayer.queryFeatureCount({ where: eventWhere });
+      const plantCount = await plantsLayer.queryFeatureCount({ where: plantWhere });
+
+      matchNote.innerHTML =
+        '<span class="stat">' + fmt(eventCount) + "</span> of " + fmt(totalEvents) + " events · " +
+        '<span class="stat">' + fmt(plantCount) + "</span> of " + fmt(totalPlants) + " plants match";
+
+      // If an area is selected, re-run it so the results use the new filters
+      if (currentSelection) {
+        runSelection(currentSelection, { zoom: false });
+      }
+    }
+
+    for (const control of [typeFilter, yearFilter, deathsFilter, fuelFilter, capacityFilter]) {
+      control.addEventListener("change", applyFilters);
+    }
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      for (const control of [typeFilter, yearFilter, deathsFilter, fuelFilter, capacityFilter]) {
+        control.value = "";
+      }
+      applyFilters();
+    });
+
+    // Clusters only in the default view (no filter and no selection)
+    function updateClustering() {
+      const useClusters = !eventFilterActive() && !currentSelection;
+      eventsLayer.featureReduction = useClusters ? clusterConfig : null;
+    }
+
+
+    // ==================================================================
+    // REQUIREMENT 4: SPATIAL ANALYSIS (one layer selects another)
+    // ==================================================================
+
+    // What is selected right now:
+    //   { kind: "oblast", name: "..." }  or  { kind: "plant", id: "..." }
+    let currentSelection = null;
+
+    // The layer of selected events (rebuilt for each selection)
+    let selectedLayer = null;
+
+    // Which field the chart groups by: "month" or "violence_type"
+    let chartField = "month";
+
+    // Counter used to ignore an older query that finishes after a newer one
+    let requestNumber = 0;
+
+
+    // ----------------------------------
+    // The two spatial queries every analysis uses
+    // ----------------------------------
+
+    // Events INSIDE an area that also match the event filters
+    async function queryEventsIn(areaGeometry) {
+      const query = eventsLayer.createQuery();
+      query.geometry = areaGeometry;
+      query.spatialRelationship = "intersects";
+      query.where = buildEventWhere();
+      query.outFields = ["*"];
+      query.returnGeometry = true;
+      query.outSpatialReference = { wkid: 4326 };
+      query.orderByFields = ["date_start ASC"];
+      const result = await eventsLayer.queryFeatures(query);
+      return result.features;
+    }
+
+    // Power plants INSIDE an area that also match the plant filters
+    async function queryPlantsIn(areaGeometry) {
+      const query = plantsLayer.createQuery();
+      query.geometry = areaGeometry;
+      query.spatialRelationship = "intersects";
+      query.where = buildPlantWhere();
+      query.outFields = ["name", "primary_fuel", "capacity_mw"];
+      query.returnGeometry = false;
+      query.orderByFields = ["capacity_mw DESC"];
+      const result = await plantsLayer.queryFeatures(query);
+      return result.features;
+    }
+
+
+    // ----------------------------------
+    // Run an analysis: by oblast or near a plant
+    // ----------------------------------
+
+    async function runSelection(selection, options = { zoom: true }) {
+      const thisRequest = ++requestNumber;
+      currentSelection = selection;
+      updateClustering();
+
+      let areaGeometry;      // polygon used for the spatial queries
+      let areaGraphics;      // what gets drawn on the map
+      let heading;           // title for the results
+      let plantPoint = null; // the plant, for the closest-event distance
+
+      if (selection.kind === "oblast") {
+
+        // Get the oblast's polygon from the oblast layer
+        const query = oblastsLayer.createQuery();
+        query.where = "shapeName = " + sqlText(selection.name);
+        query.returnGeometry = true;
+        query.outSpatialReference = { wkid: 4326 };
+        const result = await oblastsLayer.queryFeatures(query);
+        const oblast = result.features[0];
+        if (!oblast) return;
+
+        areaGeometry = oblast.geometry;
+        heading = selection.name;
+        areaGraphics = [
+          new Graphic({
+            geometry: areaGeometry,
+            symbol: {
+              type: "simple-fill",
+              color: [79, 209, 197, 0.08],
+              outline: { color: [79, 209, 197, 1], width: 2.5 }
+            }
+          })
+        ];
+
+      } else {
+
+        // Get the plant's location from the plant layer
+        const query = plantsLayer.createQuery();
+        query.where = "gppd_idnr = " + sqlText(selection.id);
+        query.outFields = ["*"];
+        query.returnGeometry = true;
+        query.outSpatialReference = { wkid: 4326 };
+        const result = await plantsLayer.queryFeatures(query);
+        const plant = result.features[0];
+        if (!plant) return;
+
+        const radiusKm = Number(radiusSlider.value);
+        plantPoint = plant.geometry;
+
+        // GEODESIC BUFFER: a true-distance circle around the plant
+        areaGeometry = new Circle({
+          center: plantPoint,
+          radius: radiusKm,
+          radiusUnit: "kilometers",
+          geodesic: true,
+          numberOfPoints: 180
+        });
+
+        heading = "Within " + radiusKm + " km of " + plant.attributes.name;
+        areaGraphics = [
+          new Graphic({
+            geometry: areaGeometry,
+            symbol: {
+              type: "simple-fill",
+              color: [79, 209, 197, 0.08],
+              outline: { color: [79, 209, 197, 1], width: 2, style: "dash" }
+            }
+          }),
+          new Graphic({
+            geometry: plantPoint,
+            symbol: {
+              type: "simple-marker",
+              style: "circle",
+              size: 30,
+              color: [0, 0, 0, 0],
+              outline: { color: [79, 209, 197, 1], width: 2 }
+            }
+          })
+        ];
+      }
+
+      // SPATIAL QUERIES: events and plants inside the area
+      const events = await queryEventsIn(areaGeometry);
+      const plants = await queryPlantsIn(areaGeometry);
+
+      // A newer request started while we were waiting: drop this one
+      if (thisRequest !== requestNumber) return;
+
+      highlightLayer.removeAll();
+      highlightLayer.addMany(areaGraphics);
+
+      await showResults({ heading, events, plants, plantPoint });
+
+      if (options.zoom) {
+        await view.goTo(areaGeometry.extent.clone().expand(1.15), {
+          duration: 1000,
+          easing: "ease-in-out"
+        });
+      }
+    }
+
+
+    // ----------------------------------
+    // Show the results: map layer, summary, chart and table
+    // ----------------------------------
+
+    const resultsCard = document.getElementById("resultsCard");
+    const resultsSummary = document.getElementById("resultsSummary");
+    const tableCard = document.getElementById("tableCard");
+    const tableNote = document.getElementById("tableNote");
+
+    async function showResults({ heading, events, plants, plantPoint }) {
+
+      // ---- 1. Build a layer from the selected events ----
+      removeSelectedLayer();
+
+      const sourceOidField = eventsLayer.objectIdField;
+      const fields = [
+        { name: "ObjectID", alias: "ID", type: "oid" },
+        ...eventsLayer.fields
+          .filter((field) => field.name !== sourceOidField)
+          .map((field) => field.clone())
+      ];
+
+      const graphics = events.map((feature, index) => {
+        const attributes = { ...feature.attributes };
+        delete attributes[sourceOidField];
+        attributes.ObjectID = index + 1;
+        return new Graphic({ geometry: feature.geometry, attributes });
+      });
+
+      selectedLayer = new FeatureLayer({
+        title: "Selected events",
+        source: graphics,
+        objectIdField: "ObjectID",
+        geometryType: "point",
+        spatialReference: { wkid: 4326 },
+        fields: fields,
+        popupTemplate: eventsLayer.popupTemplate.clone(),
+        renderer: {
+          type: "simple",
+          symbol: {
+            type: "simple-marker",
+            size: 6,
+            color: [79, 209, 197, 0.95],
+            outline: { width: 0.5, color: [11, 15, 20, 1] }
+          }
+        }
+      });
+
+      // Just below the plants, so plants stay on top
+      map.add(selectedLayer, map.layers.indexOf(plantsLayer));
+      await selectedLayer.load();
+
+      // Fade the full events layer and turn off its popups (no duplicates)
+      eventsLayer.opacity = 0.25;
+      eventsLayer.popupEnabled = false;
+
+      // ---- 2. Summary numbers ----
+      let totalDeaths = 0;
+      let civilianDeaths = 0;
+      for (const feature of events) {
+        totalDeaths += Number(feature.attributes.deaths_best) || 0;
+        civilianDeaths += Number(feature.attributes.deaths_civilians) || 0;
+      }
+
+      let html = "<strong>" + heading + "</strong><br>" +
+        '<span class="stat">' + fmt(events.length) + "</span> events · " +
+        '<span class="stat">' + fmt(totalDeaths) + "</span> deaths · " +
+        '<span class="stat">' + fmt(civilianDeaths) + "</span> civilian";
+
+      // Closest event to the plant (plant analysis only)
+      if (plantPoint && events.length > 0) {
+        let closest = null;
+        for (const feature of events) {
+          const km = distanceKm(plantPoint.x, plantPoint.y, feature.geometry.x, feature.geometry.y);
+          if (!closest || km < closest.km) closest = { km, feature };
+        }
+        html += "<br>Closest event: " +
+          '<span class="stat">' + closest.km.toFixed(1) + " km</span> away, " +
+          fmtDate(closest.feature.attributes.date_start) + " (" +
+          (closest.feature.attributes.where_coordinates || "unknown location") + ")";
+      }
+
+      // Power plants inside the area
+      if (plants.length > 0) {
+        const totalMw = plants.reduce((sum, p) => sum + (Number(p.attributes.capacity_mw) || 0), 0);
+        const names = plants.slice(0, 4).map((p) =>
+          p.attributes.name + " (" + p.attributes.primary_fuel + ", " + fmt(p.attributes.capacity_mw) + " MW)"
+        );
+        html += "<br>Power plants in area: " +
+          '<span class="stat">' + plants.length + "</span> · " +
+          '<span class="stat">' + fmt(totalMw) + " MW</span>" +
+          '<br><span class="muted">' + names.join("; ") +
+          (plants.length > 4 ? "; +" + (plants.length - 4) + " more" : "") + "</span>";
+      } else {
+        html += '<br><span class="muted">No matching power plants in this area.</span>';
+      }
+
+      if (describeFilters()) {
+        html += '<br><span class="muted">Filters: ' + describeFilters() + "</span>";
+      }
+
+      resultsSummary.innerHTML = html;
+      tableNote.textContent = fmt(events.length) + " events · " + heading;
+
+      // ---- 3. Table and chart ----
+      updateTable();
+      await updateChart();
+
+      resultsCard.hidden = false;
+      tableCard.hidden = false;
+    }
+
+
+    // ----------------------------------
+    // Feature table with Zoom buttons
+    // ----------------------------------
+
+    function updateTable() {
+      tableElement.layer = selectedLayer;
+      tableElement.tableTemplate = {
+        columnTemplates: [
+          {
+            type: "field",
+            fieldName: "ObjectID",
+            label: "Zoom",
+            width: 90,
+            // Styles are set here because the table's shadow DOM
+            // can't see the page's <style> block
+            formatFunction: ({ value }) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = "Zoom";
+              button.title = "Zoom to this event";
+              button.style.cssText = `
+                padding: 3px 10px;
+                border: 1px solid #4fd1c5;
+                border-radius: 5px;
+                background: transparent;
+                color: #4fd1c5;
+                font-family: inherit;
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+              `;
+              button.addEventListener("click", () => zoomToEvent(value));
+              return button;
+            }
+          },
+          { type: "field", fieldName: "date_start", label: "Date" },
+          { type: "field", fieldName: "oblast", label: "Oblast" },
+          { type: "field", fieldName: "where_coordinates", label: "Location" },
+          { type: "field", fieldName: "violence_type", label: "Type" },
+          { type: "field", fieldName: "side_a", label: "Side A" },
+          { type: "field", fieldName: "side_b", label: "Side B" },
+          { type: "field", fieldName: "deaths_best", label: "Deaths" },
+          { type: "field", fieldName: "deaths_civilians", label: "Civilian deaths" }
+        ]
+      };
+    }
+
+    async function zoomToEvent(objectID) {
+      const query = selectedLayer.createQuery();
+      query.objectIds = [objectID];
+      query.outFields = ["*"];
+      query.returnGeometry = true;
+
+      const result = await selectedLayer.queryFeatures(query);
+      const event = result.features[0];
+      if (!event) return;
+
+      view.openPopup({ features: [event], location: event.geometry });
+      await view.goTo(
+        { target: event.geometry, zoom: 12 },
+        { duration: 1000, easing: "ease-in-out" }
+      );
+    }
+
+
+    // ----------------------------------
+    // Chart: COUNTS the selected events per month or per type
+    // (with only a category field set, the bar chart counts features)
+    // ----------------------------------
+
+    async function updateChart() {
+      const chartModel = await createModel({ layer: selectedLayer, chartType: "barChart" });
+
+      chartModel.xAxisField = chartField;
+      chartModel.chartTitleVisibility = false;
+      chartModel.dataLabelsVisibility = chartField === "violence_type";
+      chartModel.setAxisTitleText(chartField === "month" ? "Month" : "Violence type", 0);
+      chartModel.setAxisTitleText("Events", 1);
+      chartModel.setAxisValueFormat(0, { type: "category", characterLimit: 30 });
+      chartModel.setSeriesColor([79, 209, 197, 255], 0);
+
+      // Light gray text so the axes are readable on the dark background
+      chartModel.axisLabelsSymbol = {
+        type: "esriTS",
+        color: [139, 152, 165, 255],
+        font: { family: "Inter", size: 10, weight: "normal" }
+      };
+      chartModel.xAxisTitleSymbol = {
+        type: "esriTS",
+        color: [139, 152, 165, 255],
+        font: { family: "Inter", size: 11, weight: "bold" }
+      };
+
+      chartElement.model = chartModel;
+      chartElement.layer = selectedLayer;
+    }
+
+    const chartMonthBtn = document.getElementById("chartMonthBtn");
+    const chartTypeBtn = document.getElementById("chartTypeBtn");
+
+    function setChartField(field) {
+      chartField = field;
+      chartMonthBtn.classList.toggle("active", field === "month");
+      chartTypeBtn.classList.toggle("active", field === "violence_type");
+      if (selectedLayer) updateChart();
+    }
+
+    chartMonthBtn.addEventListener("click", () => setChartField("month"));
+    chartTypeBtn.addEventListener("click", () => setChartField("violence_type"));
+
+
+    // ----------------------------------
+    // Sidebar controls for the analysis
+    // ----------------------------------
+
+    const radiusSlider = document.getElementById("radiusSlider");
+    const radiusValue = document.getElementById("radiusValue");
+
+    oblastSelect.addEventListener("change", () => {
+      if (!oblastSelect.value) return;
+      plantSelect.value = "";
+      runSelection({ kind: "oblast", name: oblastSelect.value });
+    });
+
+    plantSelect.addEventListener("change", () => {
+      if (!plantSelect.value) return;
+      oblastSelect.value = "";
+      runSelection({ kind: "plant", id: plantSelect.value });
+    });
+
+    // Update the label while dragging; re-run when the slider is released
+    radiusSlider.addEventListener("input", () => {
+      radiusValue.textContent = radiusSlider.value + " km";
+    });
+    radiusSlider.addEventListener("change", () => {
+      if (currentSelection?.kind === "plant") {
+        runSelection(currentSelection);
+      }
+    });
+
+
+    // ----------------------------------
+    // Pick an oblast or a plant by clicking the map
+    // ----------------------------------
+
+    const pickOblastBtn = document.getElementById("pickOblastBtn");
+    const pickPlantBtn = document.getElementById("pickPlantBtn");
+
+    // null, "oblast" or "plant"
+    let pickMode = null;
+
+    function setPickMode(mode) {
+      pickMode = mode;
+      pickOblastBtn.classList.toggle("active", mode === "oblast");
+      pickPlantBtn.classList.toggle("active", mode === "plant");
+      pickOblastBtn.textContent = mode === "oblast" ? "Click an oblast…" : "Pick oblast on map";
+      pickPlantBtn.textContent = mode === "plant" ? "Click a plant (diamond)…" : "Pick plant on map";
+      mapElement.style.cursor = mode ? "crosshair" : "";
+    }
+
+    pickOblastBtn.addEventListener("click", () => setPickMode(pickMode === "oblast" ? null : "oblast"));
+    pickPlantBtn.addEventListener("click", () => setPickMode(pickMode === "plant" ? null : "plant"));
+
+    view.on("click", async (event) => {
+      if (!pickMode) return;       // normal click: let the popup open
+      event.stopPropagation();     // pick mode: select instead of a popup
+      const mode = pickMode;
+
+      if (mode === "oblast") {
+        // Which oblast contains the clicked point?
+        const query = oblastsLayer.createQuery();
+        query.geometry = event.mapPoint;
+        query.spatialRelationship = "intersects";
+        query.outFields = ["shapeName"];
+        query.returnGeometry = false;
+        const result = await oblastsLayer.queryFeatures(query);
+
+        if (result.features.length > 0) {
+          setPickMode(null);
+          const name = result.features[0].attributes.shapeName;
+          oblastSelect.value = name;
+          plantSelect.value = "";
+          runSelection({ kind: "oblast", name });
+        }
+
+      } else {
+        // Did the click land on a plant symbol?
+        const hit = await view.hitTest(event, { include: [plantsLayer] });
+        const graphic = hit.results[0]?.graphic;
+
+        if (graphic) {
+          setPickMode(null);
+          const id = graphic.attributes.gppd_idnr;
+          plantSelect.value = id;
+          oblastSelect.value = "";
+          runSelection({ kind: "plant", id });
+        }
+        // If the click missed, stay in pick mode so the user can try again
+      }
+    });
+
+
+    // ----------------------------------
+    // Clear the selection
+    // ----------------------------------
+
+    function removeSelectedLayer() {
+      if (selectedLayer) {
+        tableElement.layer = null;
+        chartElement.layer = null;
+        map.remove(selectedLayer);
+        selectedLayer.destroy();
+        selectedLayer = null;
+      }
+    }
+
+    function clearSelection() {
+      requestNumber++;             // cancel any query still running
+      currentSelection = null;
+      removeSelectedLayer();
+      highlightLayer.removeAll();
+      view.closePopup();
+
+      eventsLayer.opacity = 1;
+      eventsLayer.popupEnabled = true;
+      updateClustering();
+
+      oblastSelect.value = "";
+      plantSelect.value = "";
+      resultsCard.hidden = true;
+      tableCard.hidden = true;
+      setPickMode(null);
+    }
+
+    document.getElementById("clearBtn").addEventListener("click", clearSelection);
+
+
+    // ==================================================================
+    // INSTRUCTIONS PANEL: open on load, close with the X or Esc,
+    // reopen with the "How to use" button in the header
+    // ==================================================================
+
+    const helpPanel = document.getElementById("helpPanel");
+    const helpBtn = document.getElementById("helpBtn");
+
+    function setHelpOpen(open) {
+      helpPanel.hidden = !open;
+      helpBtn.classList.toggle("active", open);
+    }
+
+    helpBtn.addEventListener("click", () => setHelpOpen(helpPanel.hidden));
+    document.getElementById("helpCloseX").addEventListener("click", () => setHelpOpen(false));
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !helpPanel.hidden) setHelpOpen(false);
+    });
+
+    setHelpOpen(true);
+
+
+    // ==================================================================
+    // ABOUT & METHODS DIALOG
+    // ==================================================================
+
+    const aboutDialog = document.getElementById("aboutDialog");
+    document.getElementById("aboutBtn").addEventListener("click", () => aboutDialog.showModal());
+    document.getElementById("closeAbout").addEventListener("click", () => aboutDialog.close());
+
+
+    // ==================================================================
+    // START: show the match counts
+    // ==================================================================
+
+    applyFilters();
+
+  </script>
+
+</body>
+</html>
